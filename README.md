@@ -1,39 +1,32 @@
 # BPM Tap
 
-A tiny, installable web app for tapping out a song's tempo.
+[Open BPM Tap](https://bpm-tap-0.netlify.app/) to measure a song’s tempo on a
+phone or computer. Install it for quick access, or use it offline after the
+first visit.
 
-[Open BPM Tap](https://bpm-tap-0.netlify.app/)
+## How to use it
 
-## Features
+1. Tap anywhere, click, or press **Space** on each beat. The second tap gives
+   you a BPM reading. Keep tapping to refine it.
+2. Pause for a second or two. The result stays on screen until you tap again.
+3. Choose **Lock tempo** to keep a reference while you measure another track.
+   Tap the lock again to release it.
 
-- Tap, click, or press Space to measure BPM
-- Save and lock the previous reading
-- Responsive colour feedback
-- Offline-capable PWA for mobile and desktop
+Readings last until you reload or close the app.
 
 ## Development
 
-Requires Node.js 20.19 or newer.
+Use the Node.js version in `.node-version` (26.13 or newer).
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Useful checks:
+Run `npm run lint`, `npm test` and `npm run build` before committing.
+The build includes type checking. Use `npm run preview` to test offline use.
 
-```bash
-npm run lint
-npm test
-npm run type-check
-npm run build
-```
-
-Run `npm run format` to format `src/`.
-
-## Stack
-
-Vue 3, TypeScript, Vite, CSS, and `vite-plugin-pwa`.
+Built with Vue Vapor, TypeScript, Vite and `vite-plugin-pwa`.
 
 ## License
 

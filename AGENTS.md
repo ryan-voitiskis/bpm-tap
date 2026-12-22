@@ -7,6 +7,7 @@ accessible, and dependency-light.
 
 - `npm ci` — install dependencies
 - `npm run dev` — start Vite
+- `npm test` — run the tempo tests
 - `npm run type-check` — check TypeScript
 - `npm run lint` — check lint rules
 - `npm run lint:fix` — fix lint issues
@@ -15,7 +16,8 @@ accessible, and dependency-light.
 
 ## Code map
 
-- `src/App.vue` — tap timing, BPM state, and main UI
+- `src/App.vue` — input events, pause timer, and main UI
+- `src/tempo.ts` — timing, BPM estimation, and saved readings
 - `src/components/LockButton.vue` — saved-tempo lock control
 - `src/main.css` — global styles and font
 - `vite.config.ts` — Vite aliases and PWA configuration

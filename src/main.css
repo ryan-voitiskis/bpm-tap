@@ -1,7 +1,7 @@
 @font-face {
-  /* Sono is licensed under the SIL OFL; see public/licenses/Sono-OFL.txt. */
+  /* Sono is licensed under the SIL OFL. See public/licenses/Sono-OFL.txt. */
   font-family: "Sono";
-  src: url("./Sono-VariableFont.ttf") format("truetype");
+  src: url("./Sono.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
@@ -11,34 +11,36 @@
 *::after {
   box-sizing: border-box;
   margin: 0;
-  font-weight: normal;
-  font-family: "Sono", monospace;
 }
 
 body {
-  min-width: 240px;
-  min-height: 100%;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
-  color: rgb(255 255 255 / 92%);
-  background: #292f38;
-  line-height: 1.5;
-  font-size: 15px;
+  background: #0b0e15;
+  color: #fafcff;
+  font-family: "Sono", monospace;
   overscroll-behavior: none;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-html,
-body,
 #app {
-  width: 100%;
   height: 100%;
 }
 
 button {
-  -webkit-tap-highlight-color: transparent;
+  border: 0;
+  padding: 0;
   color: inherit;
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
 }

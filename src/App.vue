@@ -1,419 +1,326 @@
 <script setup vapor lang="ts">
-import { computed, onMounted, onUnmounted, reactive } from "vue"
+import { computed, onMounted, onUnmounted, shallowReactive } from "vue"
 import LockButton from "@/components/LockButton.vue"
-import {
-  estimateSessionTempo,
-  getResetDelay,
-  inferBeatIncrement,
-  type TempoTap,
-} from "@/tempo"
+import { TempoMeter } from "@/tempo"
 
-const MIN_COLOUR_BPM = 80
-const MAX_COLOUR_BPM = 170
+// Only the readings need to be reactive. Keep the timing samples out of Vue.
+const meter = shallowReactive(new TempoMeter())
+let timer: number | undefined
 
-const state = reactive({
-  bpm: 0,
-  lastBpm: 0,
-  tapCount: 0,
-  lastLocked: false,
-})
+function tap(event: Event) {
+  if (!meter.tap(event.timeStamp)) return
 
-const taps: TempoTap[] = []
-let resetTimeout: ReturnType<typeof setTimeout> | undefined
-let tempoChangeEvidence = 0
-
-function calculateBpm() {
-  const estimate = estimateSessionTempo(taps, tempoChangeEvidence)
-
-  tempoChangeEvidence = estimate.tempoChangeEvidence
-
-  // A sustained change is a new measurement rather than an outlier. Retain
-  // the recent taps so the display adapts without returning to two-tap noise.
-  if (estimate.discardTapCount) taps.splice(0, estimate.discardTapCount)
-
-  return 60000 / estimate.beatInterval
+  window.clearTimeout(timer)
+  timer = window.setTimeout(() => meter.pause(), meter.resetDelay)
 }
 
-function resetSession() {
-  clearTimeout(resetTimeout)
-
-  if (!state.lastLocked && state.bpm) state.lastBpm = state.bpm
-
-  state.bpm = 0
-  state.tapCount = 0
-  taps.length = 0
-  tempoChangeEvidence = 0
-  resetTimeout = undefined
+function handlePointer(event: PointerEvent) {
+  if (event.isPrimary && event.button === 0) tap(event)
 }
 
-function tap() {
-  const now = performance.now()
-  let lastTap = taps[taps.length - 1]
+function handleKey(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing)
+    return
+  const button = event.target instanceof HTMLButtonElement ? event.target : null
+  if (button && button.id !== "tap_button") return
+  if (event.code !== "Space" && !(button && event.key === "Enter")) return
 
-  // Timers can be throttled in background tabs, so also enforce the reset when
-  // the next tap arrives.
-  if (lastTap && now - lastTap.time >= getResetDelay(state.bpm)) {
-    resetSession()
-    lastTap = undefined
-  }
-
-  const beatIncrement = inferBeatIncrement(taps, now)
-
-  state.tapCount++
-  if (beatIncrement) {
-    taps.push({
-      beat: lastTap ? lastTap.beat + beatIncrement : 0,
-      time: now,
-    })
-    if (taps.length > 1) state.bpm = calculateBpm()
-  }
-
-  clearTimeout(resetTimeout)
-  resetTimeout = setTimeout(resetSession, getResetDelay(state.bpm))
-}
-
-function handleKeydown(event: KeyboardEvent) {
-  if (event.code !== "Space" || event.repeat) return
-
-  // Let focused buttons handle Space natively so a keyboard tap is never
-  // counted twice and the lock control remains independently operable.
-  if (event.target instanceof HTMLButtonElement) return
-
+  // Measure on the downbeat even when the tap button has focus.
   event.preventDefault()
-  tap()
+  if (!event.repeat) tap(event)
 }
 
-onMounted(() => window.addEventListener("keydown", handleKeydown))
+onMounted(() => window.addEventListener("keydown", handleKey))
 onUnmounted(() => {
-  window.removeEventListener("keydown", handleKeydown)
-  clearTimeout(resetTimeout)
+  window.removeEventListener("keydown", handleKey)
+  window.clearTimeout(timer)
 })
 
-function getBpmColour(bpm: number) {
-  const clampedBpm = Math.min(Math.max(bpm, MIN_COLOUR_BPM), MAX_COLOUR_BPM)
-  const progress =
-    (clampedBpm - MIN_COLOUR_BPM) / (MAX_COLOUR_BPM - MIN_COLOUR_BPM)
-  const hue = 155 + progress * 187
-  const lightness = 35 + progress * 5
-
-  return `hsl(${hue.toFixed(1)} 62% ${lightness.toFixed(1)}%)`
-}
-
-const backgroundColour = computed(() =>
-  state.bpm ? getBpmColour(state.bpm) : "#292f38",
+const reading = computed(() =>
+  meter.tapCount !== 1 && meter.bpm ? meter.bpm.toFixed(1) : "",
 )
-const lastBpmColour = computed(() => getBpmColour(state.lastBpm))
-const currentBpm = computed(() => (state.bpm ? state.bpm.toFixed(1) : ""))
-const prompt = computed(() => (state.tapCount ? "AGAIN" : "TAP"))
-const promptDetail = computed(() =>
-  state.tapCount ? "KEEP TAPPING" : "ANYWHERE",
+const detail = computed(() =>
+  reading.value ? "BPM" : meter.tapCount ? "Again" : "To the beat",
 )
-const surfaceLabel = computed(() => {
-  if (currentBpm.value) {
-    return `Tap tempo. Current tempo ${currentBpm.value} beats per minute.`
-  }
-
-  return state.tapCount
-    ? "Tap again to calculate the tempo."
-    : "Tap to start measuring the tempo."
+const accent = computed(() => {
+  if (!reading.value) return "#58f5c4"
+  const progress = Math.min(1, Math.max(0, (meter.bpm - 80) / 90))
+  return `hsl(${Math.round(156 + progress * 185)} 96% 78%)`
+})
+const status = computed(() => {
+  if (meter.tapCount === 1) return "Tap again on the beat"
+  if (!reading.value) return "Tap to the beat"
+  const tempo = `${reading.value} beats per minute`
+  if (meter.tapCount) return tempo
+  return meter.locked ? `${tempo}. Reference locked.` : `Saved ${tempo}.`
 })
 </script>
 
 <template>
-  <main>
+  <main :style="{ '--accent': accent }">
+    <h1>
+      <svg
+        viewBox="0 0 32 28"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3.5"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M3 12v4M9.5 7v14M16 2v24M22.5 9v10M29 12v4" />
+      </svg>
+      BPM Tap
+    </h1>
+
+    <!-- A click with no pointer presses also supports assistive activation. -->
     <button
       id="tap_button"
       type="button"
-      :aria-label="surfaceLabel"
-      aria-describedby="tap_hint"
-      @click="tap"
+      aria-describedby="hint"
+      aria-keyshortcuts="Space"
+      @pointerdown="handlePointer"
+      @click="$event.detail === 0 && tap($event)"
     >
-      <span
-        v-if="state.tapCount"
-        :key="state.tapCount"
-        class="tap-pulse"
-        aria-hidden="true"
-      />
-
-      <span class="tempo-display" aria-live="polite" aria-atomic="true">
-        <span v-if="currentBpm" id="current_bpm">{{ currentBpm }}</span>
-        <span v-else id="tap_prompt">{{ prompt }}</span>
-        <span class="tempo-detail">
-          {{ currentBpm ? "BPM" : promptDetail }}
+      <span class="dial">
+        <span class="face">
+          <span v-if="meter.tapCount" :key="meter.tapCount" class="pulse" />
+          <span :class="reading ? 'reading' : 'prompt'">{{
+            reading || "TAP"
+          }}</span>
+          <span class="detail">{{ detail }}</span>
         </span>
       </span>
-
-      <span id="tap_hint" class="tap-hint tap-hint--keyboard">
-        <kbd>SPACE</kbd> TO TAP · PAUSE TO SAVE
-      </span>
-      <span class="tap-hint tap-hint--touch">PAUSE TO SAVE</span>
     </button>
+    <span id="hint" class="hint">
+      <template v-if="meter.tapCount === 1">Keep tapping</template>
+      <template v-else-if="meter.tapCount">
+        {{ meter.tapCount }} taps
+        <span class="separator">·</span>
+        {{ meter.locked ? "Pause to finish" : "Pause to save" }}
+      </template>
+      <template v-else>
+        <span class="keyboard">Click anywhere or press <kbd>Space</kbd></span>
+        <span class="touch">{{
+          reading ? "Tap to start again" : "Tap anywhere"
+        }}</span>
+      </template>
+    </span>
 
-    <section v-if="state.lastBpm" id="last" aria-label="Saved tempo">
-      <span id="last_label">{{ state.lastLocked ? "LOCKED" : "LAST" }}</span>
-      <output>{{ state.lastBpm.toFixed(1) }}</output>
-      <span class="last-unit">BPM</span>
-      <LockButton id="lock_button" v-model="state.lastLocked" />
-    </section>
+    <span id="status" role="status">{{ status }}</span>
+    <LockButton
+      v-if="meter.savedBpm"
+      :locked="meter.locked"
+      :bpm="meter.savedBpm.toFixed(1)"
+      :show-value="!!meter.tapCount"
+      @toggle="meter.toggleLock()"
+    />
   </main>
 </template>
 
 <style>
 main {
+  --inset: clamp(0.75rem, 4vmin, 2.5rem);
+  --top: calc(var(--inset) + env(safe-area-inset-top));
   position: relative;
-  width: 100%;
   height: 100%;
-  min-height: 100svh;
-  overflow: hidden;
-  background: #292f38;
+  background: radial-gradient(ellipse at center, #18202b, #0b0e15 75%);
+}
+
+h1 {
+  position: absolute;
+  top: var(--top);
+  left: max(var(--inset), env(safe-area-inset-left));
+  display: flex;
+  gap: 0.55em;
+  align-items: center;
+  height: 3rem;
+  font-size: clamp(1rem, 2.8vmin, 1.35rem);
+  font-weight: 650;
+  letter-spacing: -0.06em;
+  pointer-events: none;
+}
+
+h1 svg {
+  width: 1.55em;
+  color: #58f5c4;
 }
 
 #tap_button {
-  position: relative;
   display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  min-height: 100svh;
-  place-items: center;
-  overflow: hidden;
-  border: 0;
-  padding: 0;
-  color: rgb(255 255 255 / 92%);
-  background-color: v-bind(backgroundColour);
-  background-image: radial-gradient(
-    circle at 50% 45%,
-    rgb(255 255 255 / 5%),
-    transparent 46%
-  );
-  transition: background-color 120ms linear;
-  touch-action: manipulation;
-}
-
-#tap_button::after {
-  position: absolute;
-  inset: 0;
-  background: rgb(255 255 255 / 12%);
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 80ms linear;
-}
-
-#tap_button:active::after {
-  opacity: 1;
+  background: none;
+  container-type: size;
 }
 
 #tap_button:focus-visible {
-  outline: 3px solid rgb(255 255 255 / 88%);
-  outline-offset: -7px;
+  outline-offset: -5px;
 }
 
-.tempo-display {
+.dial {
   position: relative;
-  z-index: 2;
+  width: min(86cqw, 68cqh, 38rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.dial::before,
+.dial::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -0.45deg,
+    transparent,
+    currentColor 0.25deg 0.65deg,
+    transparent 0.9deg 6deg
+  );
+  mask: radial-gradient(closest-side, transparent 94%, black 94.5%);
+  opacity: 0.36;
+}
+
+.dial::after {
+  background: repeating-conic-gradient(
+    from -0.5deg,
+    transparent,
+    currentColor 0.2deg 0.8deg,
+    transparent 1deg 30deg
+  );
+  mask: radial-gradient(closest-side, transparent 90%, black 90.5%);
+  opacity: 1;
+}
+
+.face {
+  position: relative;
+  width: 84%;
+  aspect-ratio: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  line-height: 1;
-  pointer-events: none;
-}
-
-#tap_prompt,
-#current_bpm {
-  color: #fff;
-  font-weight: 650;
-  text-shadow: 0 2px 24px rgb(0 0 0 / 12%);
-}
-
-#tap_prompt {
-  font-size: clamp(5rem, 21vmin, 11rem);
-  letter-spacing: -0.05em;
-}
-
-#current_bpm {
-  font-size: clamp(4rem, 18vmin, 10rem);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.075em;
-}
-
-.tempo-detail {
-  margin-top: clamp(0.75rem, 2.5vmin, 1.25rem);
-  padding-left: 0.28em;
-  color: rgb(255 255 255 / 72%);
-  font-size: clamp(0.75rem, 2.2vmin, 1rem);
-  font-weight: 600;
-  letter-spacing: 0.28em;
-}
-
-.tap-pulse {
-  position: absolute;
-  z-index: 1;
-  width: clamp(12rem, 42vmin, 28rem);
-  aspect-ratio: 1;
-  border: 2px solid rgb(255 255 255 / 46%);
+  justify-content: center;
+  gap: 3cqw;
+  border: 2px solid currentColor;
   border-radius: 50%;
-  pointer-events: none;
-  animation: tap-pulse 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background: radial-gradient(circle at 50% 90%, #111720, #1b2530);
+  box-shadow:
+    0 0 2cqw color-mix(in srgb, currentColor 20%, transparent),
+    0 0 24cqw color-mix(in srgb, currentColor 12%, transparent),
+    inset 0 0 12cqw color-mix(in srgb, currentColor 12%, transparent);
 }
 
-@keyframes tap-pulse {
-  from {
-    opacity: 0.85;
-    transform: scale(0.55);
-  }
-
-  to {
-    opacity: 0;
-    transform: scale(1.2);
-  }
-}
-
-.tap-hint {
+.pulse {
   position: absolute;
-  z-index: 2;
-  bottom: max(1.5rem, calc(env(safe-area-inset-bottom) + 0.75rem));
-  color: rgb(255 255 255 / 48%);
-  font-size: 0.7rem;
-  font-weight: 550;
-  letter-spacing: 0.12em;
+  inset: -2px;
+  border: 3px solid currentColor;
+  border-radius: inherit;
+  animation: pulse 380ms ease-out forwards;
+}
+
+@keyframes pulse {
+  to {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+.prompt,
+.reading {
+  color: #fafcff;
+  font-size: 27cqw;
+  line-height: 1;
+  font-weight: 680;
+  letter-spacing: -0.065em;
+  padding-right: 0.065em;
+}
+
+.reading {
+  font-size: 23cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  padding-left: 0.22em;
+  font-size: max(0.75rem, 4cqw);
+  font-weight: 650;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+}
+
+.hint {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  bottom: max(6%, calc(env(safe-area-inset-bottom) + 1rem));
+  font-size: clamp(0.875rem, 2vmin, 1rem);
+  color: #bbc6d5;
   pointer-events: none;
 }
 
-.tap-hint kbd {
-  border: 1px solid rgb(255 255 255 / 24%);
-  border-radius: 0.3rem;
-  padding: 0.18rem 0.38rem;
-  font: inherit;
+.separator {
+  margin: 0 0.3em;
+  color: var(--accent);
 }
 
-.tap-hint--touch {
+kbd {
+  display: inline-block;
+  padding: 0.22em 0.55em;
+  border: 1px solid #505865;
+  border-bottom-width: 3px;
+  border-radius: 0.45em;
+  font: inherit;
+  color: white;
+  background: #232a34;
+}
+
+.touch {
   display: none;
 }
 
-#last {
+#status {
   position: absolute;
-  z-index: 3;
   top: 0;
-  left: 0;
-  display: flex;
-  width: 100%;
-  height: calc(8rem + env(safe-area-inset-top));
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: calc(0.85rem + env(safe-area-inset-top));
-  color: rgb(255 255 255 / 92%);
-  background: linear-gradient(
-    to bottom,
-    v-bind(lastBpmColour) 52%,
-    transparent
-  );
-  pointer-events: none;
-  animation: reveal-last 180ms ease-out;
-}
-
-@keyframes reveal-last {
-  from {
-    opacity: 0;
-    transform: translateY(-0.5rem);
-  }
-}
-
-#last_label {
-  margin-top: 0.76rem;
-  margin-right: 0.55rem;
-  color: rgb(255 255 255 / 68%);
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.14em;
-}
-
-#last output {
-  font-size: clamp(2rem, 7vmin, 3rem);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.055em;
-  line-height: 1.05;
-}
-
-.last-unit {
-  align-self: flex-start;
-  margin-top: 1.05rem;
-  margin-left: 0.35rem;
-  color: rgb(255 255 255 / 68%);
-  font-size: 0.64rem;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-}
-
-#lock_button {
-  position: absolute;
-  top: calc(0.55rem + env(safe-area-inset-top));
-  right: max(0.55rem, env(safe-area-inset-right));
-  display: grid;
-  width: 3rem;
-  height: 3rem;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  color: rgb(255 255 255 / 86%);
-  background: rgb(255 255 255 / 8%);
-  pointer-events: auto;
-  transition:
-    background-color 120ms ease,
-    transform 120ms ease;
-}
-
-#lock_button svg {
-  width: 1.35rem;
-  height: 1.35rem;
-}
-
-#lock_button:focus-visible {
-  outline: 2px solid rgb(255 255 255 / 88%);
-  outline-offset: 2px;
-}
-
-@media (hover: hover) {
-  #lock_button:hover {
-    background: rgb(255 255 255 / 14%);
-    transform: scale(1.05);
-  }
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 
 @media (pointer: coarse) {
-  .tap-hint--keyboard {
+  .keyboard {
     display: none;
   }
+  .touch {
+    display: inline;
+  }
+}
 
-  .tap-hint--touch {
-    display: block;
+@media (max-width: 380px), (max-height: 500px) {
+  h1 {
+    font-size: 0;
+  }
+  h1 svg {
+    width: 1.75rem;
   }
 }
 
 @media (max-height: 500px) {
-  #tap_prompt {
-    font-size: clamp(4rem, 28vmin, 7rem);
+  .dial {
+    width: min(80cqw, 59cqh, 100cqh - 8.25rem);
   }
-
-  #current_bpm {
-    font-size: clamp(3.5rem, 24vmin, 6.5rem);
-  }
-
-  #last {
-    height: calc(6rem + env(safe-area-inset-top));
+  .hint {
+    bottom: max(3%, env(safe-area-inset-bottom));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #tap_button,
-  #tap_button::after,
-  #lock_button {
-    transition: none;
-  }
-
-  .tap-pulse,
-  #last {
-    animation: none;
+  .pulse {
+    display: none;
   }
 }
 </style>
