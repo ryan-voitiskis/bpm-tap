@@ -10,44 +10,45 @@
     "dev": "vite",
     "format": "prettier --write src/",
     "preview": "vite preview",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "node --test tests/*.test.ts",
     "type-check": "vue-tsc --build --force",
-    "release": "semantic-release"
+    "release": "node scripts/release.mjs"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/ryan-voitiskis/bpm-tap.git"
   },
   "dependencies": {
-    "vue": "3.6.0-rc.1"
+    "vue": "3.6.0-rc.20"
   },
   "devDependencies": {
-    "@semantic-release/changelog": "^6.0.3",
-    "@semantic-release/git": "^10.0.1",
-    "@semantic-release/github": "^12.0.6",
-    "@semantic-release/npm": "^13.1.4",
-    "@tsconfig/node20": "^20.1.9",
-    "@types/node": "^20.19.43",
-    "@vitejs/plugin-vue": "^6.0.4",
+    "@semantic-release/changelog": "^8.0.0",
+    "@semantic-release/commit-analyzer": "^14.0.0",
+    "@semantic-release/core": "^1.0.0",
+    "@semantic-release/exec": "^8.0.1",
+    "@semantic-release/git": "^12.0.0",
+    "@semantic-release/github": "^13.0.2",
+    "@semantic-release/release-notes-generator": "^15.0.1",
+    "@tsconfig/node26": "^26.0.2",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/eslint-config-prettier": "^10.2.0",
-    "@vue/eslint-config-typescript": "^14.7.0",
-    "@vue/tsconfig": "^0.8.1",
-    "eslint": "^10.0.2",
-    "eslint-plugin-vue": "^10.8.0",
-    "prettier": "^3.8.1",
-    "semantic-release": "^25.0.3",
-    "tsx": "^4.23.1",
-    "typescript": "^5.9.3",
-    "vite": "^7.3.1",
-    "vite-plugin-pwa": "^1.2.0",
-    "vue-tsc": "^3.2.5"
+    "@vue/eslint-config-typescript": "^14.9.0",
+    "@vue/tsconfig": "^0.9.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "vue-tsc": "^3.4.4"
   },
   "prettier": {
     "semi": false
   },
   "type": "module",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=26.13.0"
   },
   "keywords": [
     "bpm",
@@ -56,5 +57,13 @@
     "tempo",
     "pwa",
     "vue"
-  ]
+  ],
+  "overrides": {
+    "@vue/tsconfig": {
+      "vue": "$vue"
+    },
+    "workbox-build": {
+      "glob": "^15.0.9"
+    }
+  }
 }

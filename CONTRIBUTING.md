@@ -1,19 +1,21 @@
 # Contributing
 
-Requires Node.js 20.19 or newer.
+Use the Node.js version in `.node-version` (26.13 or newer).
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Keep changes small, accessible, and dependency-light. Before opening a pull
-request, run:
+Keep changes small, accessible, and dependency-light. Check changes before
+opening a pull request.
 
 ```bash
 npm run lint
+npm test
 npm run build
 ```
 
-Test relevant keyboard and touch interactions, and use a
+Run `npm run preview` to test the production build. Check touch, Space, the
+tempo lock and an offline reload after the service worker activates. Use a
 [Conventional Commit](https://www.conventionalcommits.org/) message.
