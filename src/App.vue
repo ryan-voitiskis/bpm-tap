@@ -84,9 +84,11 @@ const status = computed(() => {
       <span class="dial">
         <span class="face">
           <span v-if="meter.tapCount" :key="meter.tapCount" class="pulse" />
-          <span :class="reading ? 'reading' : 'prompt'">{{
-            reading || "TAP"
-          }}</span>
+          <span v-if="reading" class="reading">
+            <span>{{ reading.slice(0, -2) }}</span>
+            <span class="fraction">{{ reading.slice(-2) }}</span>
+          </span>
+          <span v-else class="prompt">TAP</span>
           <span class="detail">{{ detail }}</span>
         </span>
       </span>
@@ -136,7 +138,7 @@ h1 {
   height: 3rem;
   font-size: clamp(1rem, 2.8vmin, 1.35rem);
   font-weight: 650;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.034em;
   pointer-events: none;
 }
 
@@ -232,25 +234,33 @@ h1 svg {
 .prompt,
 .reading {
   color: #fafcff;
-  font-size: 27cqw;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 35cqw;
   line-height: 1;
-  font-weight: 680;
-  letter-spacing: -0.065em;
-  padding-right: 0.065em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding-right: 0.01em;
 }
 
 .reading {
-  font-size: 23cqw;
+  font-size: 32cqw;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.024em;
+  padding-right: 0.024em;
+}
+
+.fraction {
+  font-size: 0.65em;
+  color: #cdd6e4;
 }
 
 .detail {
-  padding-left: 0.22em;
-  font-size: max(0.75rem, 4cqw);
-  font-weight: 650;
+  padding-left: 0.2em;
+  font-size: max(0.75rem, 4.35cqw);
+  font-weight: 700;
   line-height: 1;
   text-transform: uppercase;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.2em;
 }
 
 .hint {

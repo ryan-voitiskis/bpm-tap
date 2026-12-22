@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,woff2}"],
+        globPatterns: ["**/*.{js,css,html,ico}"],
       },
       manifest: {
         name: "BPM Tap",

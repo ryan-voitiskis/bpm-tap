@@ -20,6 +20,19 @@ Run `npm run preview` to test the production build. Check touch, Space, the
 tempo lock and an offline reload after the service worker activates. Use a
 [Conventional Commit](https://www.conventionalcommits.org/) message.
 
+## Dial font
+
+Vite embeds the Barlow Condensed Bold subset in the CSS. To regenerate it,
+use `files/barlow-condensed-latin-700-normal.woff2` from
+[`@fontsource/barlow-condensed@5.3.1`](https://www.npmjs.com/package/@fontsource/barlow-condensed/v/5.3.1)
+with FontTools and Brotli. Keep `tnum` so changing digits stay the same width.
+
+```bash
+pyftsubset barlow-condensed-latin-700-normal.woff2 --text='0123456789.TAP' \
+  --no-hinting --layout-features=tnum --flavor=woff2 \
+  --output-file=src/BarlowCondensed-Bold.woff2
+```
+
 ## Dependency updates
 
 Vue stays on the 3.6 release candidate for Vapor. The npm override limits the

@@ -1,8 +1,8 @@
 @font-face {
-  /* Sono is licensed under the SIL OFL. See public/licenses/Sono-OFL.txt. */
-  font-family: "Sono";
-  src: url("./Sono.woff2") format("woff2");
-  font-weight: 100 900;
+  /* Dial subset only. See public/licenses/Barlow-OFL.txt. */
+  font-family: "Barlow Condensed";
+  src: url("./BarlowCondensed-Bold.woff2?inline") format("woff2");
+  font-weight: 700;
   font-display: swap;
 }
 
@@ -19,7 +19,7 @@ body {
   overflow: hidden;
   background: #0b0e15;
   color: #fafcff;
-  font-family: "Sono", monospace;
+  font-family: system-ui, sans-serif;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
