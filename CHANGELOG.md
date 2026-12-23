@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+# [1.3.0](https://github.com/ryan-voitiskis/bpm-tap/compare/v1.2.4...v1.3.0) (2026-12-23)
+
+### Features
+
+* **tempo:** measure on press and keep the result visible between tracks ([#3](https://github.com/ryan-voitiskis/bpm-tap/issues/3)) ([2bc2beb](https://github.com/ryan-voitiskis/bpm-tap/commit/2bc2beb84f1d482f601308164af50aa019c087bd))
+
 ## [1.2.4](https://github.com/ryan-voitiskis/bpm-tap/compare/v1.2.3...v1.2.4) (2026-08-01)
 
 
