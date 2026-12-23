@@ -1,15 +1,20 @@
-import { fileURLToPath, URL } from "node:url"
 import { defineConfig } from "vite"
-import vue from "@vitejs/plugin-vue"
 import { VitePWA } from "vite-plugin-pwa"
+import { viteSingleFile } from "vite-plugin-singlefile"
 
 export default defineConfig({
+  build: { modulePreload: false },
   plugins: [
-    vue({ features: { optionsAPI: false } }),
+    viteSingleFile({ useRecommendedBuildConfig: false }),
     VitePWA({
-      registerType: "autoUpdate",
+      injectRegister: "inline",
+      // An unavailable install icon must not prevent offline tapping.
+      includeManifestIcons: false,
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico}"],
+        globPatterns: ["index.html"],
+        inlineWorkboxRuntime: true,
+        skipWaiting: true,
+        clientsClaim: true,
       },
       manifest: {
         name: "BPM Tap",
@@ -49,9 +54,4 @@ export default defineConfig({
       },
     }),
   ],
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
-  },
 })

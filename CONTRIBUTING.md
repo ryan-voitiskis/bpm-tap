@@ -33,12 +33,17 @@ pyftsubset barlow-condensed-latin-700-normal.woff2 --text='0123456789.TAP' \
   --output-file=src/BarlowCondensed-Bold.woff2
 ```
 
-## Dependency updates
+## Production build
 
-Vue stays on the 3.6 release candidate for Vapor. The npm override limits the
-prerelease exception to `@vue/tsconfig`. Remove it when the preset accepts the
-installed Vue version. Workbox uses a newer `glob` until its own range catches
-up. Check the offline cache after changing either the PWA plugin or Workbox.
+`vite-plugin-singlefile` embeds the app in `dist/index.html`. The build checks
+that the script, styles and font stay inline and the page stays under 8 KiB
+gzipped. At 128 kbps, that leaves roughly half a second for network latency
+and rendering on a one-second startup target.
+
+Workbox caches the page and manifest. Install icons can load on demand, so
+a failed icon download won't prevent offline use. Verify an offline reload
+after updating either Vite plugin or Workbox. The npm override keeps Workbox
+on a newer `glob` until its dependency range catches up.
 
 CI uses semantic-release to update the changelog and version on pushes to
 `main`. It publishes a GitHub release and leaves deployment to Netlify.

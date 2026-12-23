@@ -1,42 +1,13 @@
-import pluginVue from "eslint-plugin-vue"
-import vueTsEslintConfig from "@vue/eslint-config-typescript"
-import prettierConfig from "@vue/eslint-config-prettier"
+import js from "@eslint/js"
+import tseslint from "typescript-eslint"
 
 export default [
+  { ignores: ["dist/**"] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
   {
-    ignores: ["dist/**", "*.log", ".env*", "**/*.tsbuildinfo"],
+    files: ["scripts/*.mjs"],
+    languageOptions: { globals: { process: "readonly" } },
   },
-
-  {
-    files: ["**/*.{js,mjs,cjs,ts,vue}"],
-    languageOptions: {
-      ecmaVersion: "latest",
-      sourceType: "module",
-    },
-    rules: {
-      "no-console": "warn",
-      "no-debugger": "warn",
-    },
-  },
-
-  ...pluginVue.configs["flat/recommended"],
-  ...vueTsEslintConfig(),
-  prettierConfig,
-
-  {
-    files: ["**/*.vue"],
-    rules: {
-      "vue/multi-word-component-names": "off",
-      "vue/no-unused-vars": "error",
-    },
-  },
-
-  {
-    files: ["**/*.ts", "**/*.tsx"],
-    rules: {
-      "@typescript-eslint/no-unused-vars": "error",
-      "@typescript-eslint/explicit-function-return-type": "off",
-      "@typescript-eslint/explicit-module-boundary-types": "off",
-    },
-  },
+  { rules: { "no-console": "warn" } },
 ]

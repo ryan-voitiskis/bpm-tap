@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta
       name="viewport"
@@ -30,7 +30,72 @@
     <title>BPM Tap</title>
   </head>
   <body>
-    <div id="app"></div>
+    <noscript>Enable JavaScript to tap along and measure tempo.</noscript>
+    <main id="app" hidden>
+      <h1>
+        <svg
+          viewBox="0 0 32 28"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.5"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 12v4M9.5 7v14M16 2v24M22.5 9v10M29 12v4" />
+        </svg>
+        BPM Tap
+      </h1>
+
+      <button
+        id="tap_button"
+        type="button"
+        aria-describedby="hint"
+        aria-keyshortcuts="Space"
+      >
+        <span class="dial">
+          <span id="face" class="face">
+            <span id="reading" class="reading" hidden
+              ><span id="whole"></span
+              ><span id="fraction" class="fraction"></span
+            ></span>
+            <span id="prompt" class="prompt">TAP</span>
+            <span id="detail" class="detail">To the beat</span>
+          </span>
+        </span>
+      </button>
+
+      <span id="hint" class="hint">
+        <span id="idle">
+          <span class="keyboard">Click anywhere or press <kbd>Space</kbd></span>
+          <span id="touch" class="touch">Tap anywhere</span>
+        </span>
+        <span id="active" hidden
+          ><span id="count"></span
+          ><span id="pause"
+            ><span class="separator">·</span><span id="action"></span></span
+        ></span>
+      </span>
+      <span id="status" role="status">Tap to the beat</span>
+      <button id="lock_button" type="button" hidden>
+        <!-- Lucide lock-keyhole icons; see public/licenses/Lucide-LICENSE.txt. -->
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="16" r="1" />
+          <rect width="18" height="12" x="3" y="10" rx="2" />
+          <path class="closed" d="M7 10V7a5 5 0 0 1 10 0v3" />
+          <path class="open" d="M7 10V7a5 5 0 0 1 9.33-2.5" />
+        </svg>
+        <span id="mode"></span>
+        <strong id="saved"></strong>
+      </button>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

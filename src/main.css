@@ -24,8 +24,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-#app {
-  height: 100%;
+[hidden] {
+  display: none !important;
 }
 
 button {
@@ -43,4 +43,257 @@ button {
 button:focus-visible {
   outline: 3px solid white;
   outline-offset: 3px;
+}
+
+main {
+  --inset: clamp(0.75rem, 4vmin, 2.5rem);
+  --top: calc(var(--inset) + env(safe-area-inset-top));
+  position: relative;
+  height: 100%;
+  background: radial-gradient(ellipse at center, #18202b, #0b0e15 75%);
+}
+
+h1 {
+  position: absolute;
+  top: var(--top);
+  left: max(var(--inset), env(safe-area-inset-left));
+  display: flex;
+  gap: 0.55em;
+  align-items: center;
+  height: 3rem;
+  font-size: clamp(1rem, 2.8vmin, 1.35rem);
+  font-weight: 650;
+  letter-spacing: -0.034em;
+  pointer-events: none;
+}
+
+h1 svg {
+  width: 1.55em;
+  color: #58f5c4;
+}
+
+#tap_button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: none;
+  container-type: size;
+}
+
+#tap_button:focus-visible {
+  outline-offset: -5px;
+}
+
+.dial {
+  position: relative;
+  width: min(86cqw, 68cqh, 38rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.dial::before,
+.dial::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -0.45deg,
+    transparent,
+    currentColor 0.25deg 0.65deg,
+    transparent 0.9deg 6deg
+  );
+  mask: radial-gradient(closest-side, transparent 94%, black 94.5%);
+  opacity: 0.36;
+}
+
+.dial::after {
+  background: repeating-conic-gradient(
+    from -0.5deg,
+    transparent,
+    currentColor 0.2deg 0.8deg,
+    transparent 1deg 30deg
+  );
+  mask: radial-gradient(closest-side, transparent 90%, black 90.5%);
+  opacity: 1;
+}
+
+.face {
+  position: relative;
+  width: 84%;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqw;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 90%, #111720, #1b2530);
+  box-shadow:
+    0 0 2cqw color-mix(in srgb, currentColor 20%, transparent),
+    0 0 24cqw color-mix(in srgb, currentColor 12%, transparent),
+    inset 0 0 12cqw color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.pulse {
+  position: absolute;
+  inset: -2px;
+  border: 3px solid currentColor;
+  border-radius: inherit;
+  animation: pulse 380ms ease-out forwards;
+}
+
+@keyframes pulse {
+  to {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+.prompt,
+.reading {
+  color: #fafcff;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 35cqw;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding-right: 0.01em;
+}
+
+.reading {
+  font-size: 32cqw;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.024em;
+  padding-right: 0.024em;
+}
+
+.fraction {
+  font-size: 0.65em;
+  color: #cdd6e4;
+}
+
+.detail {
+  padding-left: 0.2em;
+  font-size: max(0.75rem, 4.35cqw);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+.hint {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  bottom: max(6%, calc(env(safe-area-inset-bottom) + 1rem));
+  font-size: clamp(0.875rem, 2vmin, 1rem);
+  color: #bbc6d5;
+  pointer-events: none;
+}
+
+.separator {
+  margin: 0 0.3em;
+  color: var(--accent);
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.22em 0.55em;
+  border: 1px solid #505865;
+  border-bottom-width: 3px;
+  border-radius: 0.45em;
+  font: inherit;
+  color: white;
+  background: #232a34;
+}
+
+.touch {
+  display: none;
+}
+
+#status {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+@media (pointer: coarse) {
+  .keyboard {
+    display: none;
+  }
+  .touch {
+    display: inline;
+  }
+}
+
+@media (max-width: 380px), (max-height: 500px) {
+  h1 {
+    font-size: 0;
+  }
+  h1 svg {
+    width: 1.75rem;
+  }
+}
+
+@media (max-height: 500px) {
+  .dial {
+    width: min(80cqw, 59cqh, 100cqh - 8.25rem);
+  }
+  .hint {
+    bottom: max(3%, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    display: none;
+  }
+}
+
+#lock_button {
+  position: absolute;
+  top: var(--top);
+  right: max(var(--inset), env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  height: 3rem;
+  border: 1px solid #39404c;
+  border-radius: 2rem;
+  padding: 0 1.1em;
+  font-size: clamp(0.8rem, 2vmin, 1rem);
+  background: #1a202a;
+}
+
+#lock_button[aria-pressed="true"] {
+  color: #58f5c4;
+  border-color: #316256;
+}
+
+#lock_button[aria-pressed="true"] .open,
+#lock_button[aria-pressed="false"] .closed {
+  display: none;
+}
+
+#lock_button svg {
+  width: 1.25em;
+}
+
+#lock_button strong {
+  color: #fff;
+}
+
+@media (hover: hover) {
+  #lock_button:hover {
+    background: #2c3544;
+  }
 }

@@ -26,7 +26,9 @@ npm run dev
 Run `npm run lint`, `npm test` and `npm run build` before committing.
 The build includes type checking. Use `npm run preview` to test offline use.
 
-Built with Vue Vapor, TypeScript, Vite and `vite-plugin-pwa`.
+Vite bundles the TypeScript, CSS and dial font into one HTML response so
+the first tap needs no extra downloads. The service worker saves the page
+and install manifest for offline use. Install icons load separately.
 
 ## License
 
