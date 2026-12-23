@@ -1,110 +1,126 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import {
-  estimateBeatInterval,
-  estimateSessionTempo,
-  getResetDelay,
-  inferBeatIncrement,
-  type TempoTap,
-} from "../src/tempo.ts"
+import { TempoMeter } from "../src/tempo.ts"
 
-const BPM_125_INTERVAL = 480
-
-function bpm(taps: TempoTap[]) {
-  return 60000 / estimateBeatInterval(taps)
+function measure(...times: number[]) {
+  const meter = new TempoMeter()
+  for (const time of times) meter.tap(time)
+  return meter
 }
 
-test("a steady session becomes more stable as taps accumulate", () => {
-  const taps: TempoTap[] = []
+test("a steady session settles and stays precise through long runs", () => {
+  const meter = new TempoMeter()
   const readings: number[] = []
-
-  for (let beat = 0; beat <= 125; beat++) {
-    const humanTimingJitter =
-      18 * Math.sin(beat * 1.7) + 8 * Math.sin(beat * 0.37)
-
-    taps.push({
-      beat,
-      time: beat * BPM_125_INTERVAL + humanTimingJitter,
-    })
-    if (taps.length > 1) readings.push(bpm(taps))
+  for (let beat = 0; beat <= 1250; beat++) {
+    const jitter = 18 * Math.sin(beat * 1.7) + 8 * Math.sin(beat * 0.37)
+    meter.tap(beat * 480 + jitter)
+    readings.push(meter.bpm)
   }
 
-  const finalReadings = readings.slice(-20)
-  const finalRange = Math.max(...finalReadings) - Math.min(...finalReadings)
+  for (const end of [125, 1250]) {
+    const sample = readings.slice(end - 19, end + 1)
+    const range = Math.max(...sample) - Math.min(...sample)
+    assert.ok(Math.abs(readings[end]! - 125) < 0.01)
+    assert.ok(range < 0.01)
+    assert.ok(range < Math.abs(readings[7]! - 125))
+  }
+})
 
-  assert.ok(Math.abs(readings.at(-1)! - 125) < 0.01)
-  assert.ok(finalRange < 0.01)
-  assert.ok(finalRange < Math.abs(readings[6]! - 125))
+test("the displayed tenth stays stable on a fast track as old taps expire", () => {
+  const meter = new TempoMeter()
+  for (let beat = 0; beat < 520; beat++) {
+    const jitter = 16 * Math.sin(beat * 1.7) + 9 * Math.sin(beat * 0.03)
+    meter.tap((beat * 60000) / 174 + jitter)
+    if (beat >= 280) assert.equal(meter.bpm.toFixed(1), "174.0")
+  }
 })
 
 test("an isolated badly timed tap does not skew a settled reading", () => {
-  const taps = Array.from({ length: 40 }, (_, beat) => ({
-    beat,
-    time: beat * BPM_125_INTERVAL,
-  }))
-
-  taps[20]!.time += 180
-
-  assert.ok(Math.abs(bpm(taps) - 125) < 0.01)
+  const times = Array.from({ length: 40 }, (_, beat) => beat * 480)
+  times[20]! += 180
+  assert.ok(Math.abs(measure(...times).bpm - 125) < 0.01)
 })
 
-test("an implausibly early accidental tap is ignored", () => {
-  const taps = Array.from({ length: 8 }, (_, beat) => ({
-    beat,
-    time: beat * BPM_125_INTERVAL,
-  }))
-
-  assert.equal(inferBeatIncrement(taps, 7 * BPM_125_INTERVAL + 120), 0)
+test("duplicate, out-of-order and early taps leave the measurement alone", () => {
+  const meter = measure(0, 0, 100, 500, 1000)
+  assert.equal(meter.bpm, 120)
+  assert.equal(meter.tap(999), false)
+  assert.equal(meter.tap(1200), false)
+  assert.equal(meter.tapCount, 3)
+  assert.equal(meter.tap(1500), true)
+  assert.equal(meter.bpm, 120)
+  assert.equal(measure(0, 150, 300).bpm, 400)
 })
 
-test("a missed tap advances the beat without halving the tempo", () => {
-  const taps = Array.from({ length: 8 }, (_, beat) => ({
-    beat,
-    time: beat * BPM_125_INTERVAL,
-  }))
-  const nextTime = 9 * BPM_125_INTERVAL
-  const beatIncrement = inferBeatIncrement(taps, nextTime)
-
-  assert.equal(beatIncrement, 2)
-
-  taps.push({ beat: taps.at(-1)!.beat + beatIncrement, time: nextTime })
-  assert.equal(bpm(taps), 125)
+test("a missed beat does not halve the tempo", () => {
+  const meter = measure(0, 480, 960, 1920, 2400)
+  assert.ok(Math.abs(meter.bpm - 125) < 0.01)
+  assert.equal(meter.tapCount, 5)
 })
 
 test("a sustained tempo change replaces the historical estimate", () => {
-  const taps: TempoTap[] = Array.from({ length: 40 }, (_, beat) => ({
-    beat,
-    time: beat * BPM_125_INTERVAL,
-  }))
-  let currentTime = taps.at(-1)!.time
-  let tempoChangeEvidence = 0
-  let reading = 125
-
-  for (let tapNumber = 0; tapNumber < 20; tapNumber++) {
-    currentTime += 60000 / 130
-    const previous = taps.at(-1)!
-    const beatIncrement = inferBeatIncrement(taps, currentTime)
-
-    taps.push({
-      beat: previous.beat + beatIncrement,
-      time: currentTime,
-    })
-
-    const estimate = estimateSessionTempo(taps, tempoChangeEvidence)
-
-    tempoChangeEvidence = estimate.tempoChangeEvidence
-    if (estimate.discardTapCount) taps.splice(0, estimate.discardTapCount)
-    reading = 60000 / estimate.beatInterval
-  }
-
-  assert.ok(Math.abs(reading - 130) < 0.1)
-  assert.ok(taps.length < 40)
+  const meter = new TempoMeter()
+  let time = 0
+  for (let i = 0; i < 40; i++) meter.tap((time += 480))
+  for (let i = 0; i < 20; i++) meter.tap((time += 60000 / 130))
+  assert.ok(Math.abs(meter.bpm - 130) < 0.1)
 })
 
-test("reset delay becomes shorter without breaking slow tempos", () => {
-  assert.equal(getResetDelay(0), 2000)
-  assert.equal(getResetDelay(60), 2000)
-  assert.equal(getResetDelay(80), 1575)
-  assert.equal(getResetDelay(125), 1008)
-  assert.equal(getResetDelay(170), 1000)
+test("repeated long gaps establish a slower tempo after a false start or a change", () => {
+  assert.equal(measure(0, 250, 750, 1250, 1750).bpm, 120)
+  assert.equal(measure(0, 500, 1000, 1500, 2500, 3500, 4500).bpm, 60)
+})
+
+test("the pause adapts to the tempo and the first tap always gets two seconds", () => {
+  assert.equal(measure(0).resetDelay, 2000)
+  assert.equal(measure(0, 1000).resetDelay, 2000)
+  assert.equal(measure(0, 750).resetDelay, 1575)
+  assert.equal(measure(0, 480).resetDelay, 1008)
+  assert.equal(measure(0, 350).resetDelay, 1000)
+})
+
+test("a late timer still saves the reading before the next session", () => {
+  const meter = measure(0, 500, 1550)
+  assert.equal(meter.savedBpm, 120)
+  assert.equal(meter.tapCount, 1)
+  assert.equal(meter.resetDelay, 2000)
+  meter.tap(2300)
+  assert.equal(meter.bpm, 80)
+  meter.pause()
+  assert.equal(meter.savedBpm, 80)
+  assert.equal(meter.tapCount, 0)
+})
+
+test("one tap cannot replace a result or create a reading", () => {
+  const meter = measure(0)
+  meter.pause()
+  assert.equal(meter.savedBpm, 0)
+  meter.tap(2500)
+  meter.tap(3000)
+  meter.pause()
+  meter.tap(4500)
+  meter.pause()
+  assert.equal(meter.bpm, 120)
+  assert.equal(meter.savedBpm, 120)
+})
+
+test("pausing keeps the result and respects a locked reference", () => {
+  const meter = measure(0, 500)
+  meter.pause()
+  meter.toggleLock()
+  meter.tap(2000)
+  meter.tap(2750)
+  meter.pause()
+  assert.equal(meter.bpm, 80)
+  assert.equal(meter.savedBpm, 120)
+  meter.toggleLock()
+  assert.equal(meter.savedBpm, 80)
+  meter.tap(5000)
+  meter.pause()
+  assert.equal(meter.savedBpm, 80)
+  assert.equal(meter.bpm, 80)
+  meter.tap(8000)
+  meter.tap(8400)
+  meter.pause()
+  assert.equal(meter.savedBpm, 150)
 })

@@ -1,21 +1,26 @@
-import { fileURLToPath, URL } from "node:url"
 import { defineConfig } from "vite"
-import vue from "@vitejs/plugin-vue"
 import { VitePWA } from "vite-plugin-pwa"
+import { viteSingleFile } from "vite-plugin-singlefile"
 
 export default defineConfig({
+  build: { modulePreload: false },
   plugins: [
-    vue(),
+    viteSingleFile({ useRecommendedBuildConfig: false }),
     VitePWA({
-      registerType: "autoUpdate",
+      injectRegister: "inline",
+      // An unavailable install icon must not prevent offline tapping.
+      includeManifestIcons: false,
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,ttf,woff,woff2}"],
+        globPatterns: ["index.html"],
+        inlineWorkboxRuntime: true,
+        skipWaiting: true,
+        clientsClaim: true,
       },
       manifest: {
-        name: "bpm tap",
-        short_name: "bpm tap",
-        theme_color: "#292f38",
-        background_color: "#292f38",
+        name: "BPM Tap",
+        short_name: "BPM Tap",
+        theme_color: "#0b0e15",
+        background_color: "#0b0e15",
         display: "standalone",
         scope: "/",
         start_url: "/",
@@ -24,7 +29,6 @@ export default defineConfig({
             src: "/android-chrome-192x192.png",
             sizes: "192x192",
             type: "image/png",
-            purpose: "maskable",
           },
           {
             src: "/android-chrome-512x512.png",
@@ -50,9 +54,4 @@ export default defineConfig({
       },
     }),
   ],
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
-  },
 })

@@ -1,23 +1,17 @@
-export interface TempoTap {
+interface TempoTap {
   beat: number
   time: number
 }
 
-const MIN_RESET_DELAY_MS = 1000
-const MAX_RESET_DELAY_MS = 2000
-const RESET_BEAT_MULTIPLIER = 2.1
+const MIN_TAP_GAP_MS = 150 // Allow up to 400 BPM, even for the first pair.
 const MIN_INTERVAL_RATIO = 0.45
 const HUBER_ITERATIONS = 4
 const MIN_RESIDUAL_SCALE_MS = 4
+// Keep fast readings stable to one decimal without refitting an entire track.
+const MAX_TAPS = 256
 const RECENT_TEMPO_TAPS = 10
 const TEMPO_CHANGE_THRESHOLD = 0.02
 const TEMPO_CHANGE_CONFIRMATIONS = 3
-
-export interface SessionTempoEstimate {
-  beatInterval: number
-  discardTapCount: number
-  tempoChangeEvidence: number
-}
 
 function median(values: number[]) {
   const sorted = [...values].sort((a, b) => a - b)
@@ -28,143 +22,148 @@ function median(values: number[]) {
     : (sorted[middle - 1]! + sorted[middle]!) / 2
 }
 
-function fitLine(taps: TempoTap[], weights: number[]) {
-  const totalWeight = weights.reduce((total, weight) => total + weight, 0)
-  const meanBeat =
-    taps.reduce((total, tap, index) => total + tap.beat * weights[index]!, 0) /
-    totalWeight
-  const meanTime =
-    taps.reduce((total, tap, index) => total + tap.time * weights[index]!, 0) /
-    totalWeight
+function fitInterval(taps: TempoTap[], weights: number[]) {
+  let totalWeight = 0
+  let weightedBeats = 0
+  let weightedTime = 0
+
+  taps.forEach((tap, index) => {
+    const weight = weights[index]!
+    totalWeight += weight
+    weightedBeats += weight * tap.beat
+    weightedTime += weight * tap.time
+  })
+
+  const meanBeat = weightedBeats / totalWeight
+  const meanTime = weightedTime / totalWeight
   let covariance = 0
   let variance = 0
 
   taps.forEach((tap, index) => {
     const beatOffset = tap.beat - meanBeat
     const weight = weights[index]!
-
     covariance += weight * beatOffset * (tap.time - meanTime)
     variance += weight * beatOffset * beatOffset
   })
 
-  const interval = covariance / variance
-
-  return {
-    intercept: meanTime - interval * meanBeat,
-    interval,
-  }
+  return covariance / variance
 }
 
-/**
- * Fits one stable beat interval across the session. Iteratively reducing the
- * influence of poorly timed taps keeps isolated mistakes from moving the
- * reading, while every ordinary tap continues to improve the estimate.
- */
-export function estimateBeatInterval(taps: TempoTap[]) {
-  if (taps.length < 2) return 0
-
+// Fit time against beat number. Huber weights limit the influence of isolated
+// timing errors. Centring the residuals removes the need to fit an intercept.
+function estimateBeatInterval(taps: TempoTap[]) {
   const adjacentIntervals = taps.slice(1).map((tap, index) => {
     const previous = taps[index]!
-
     return (tap.time - previous.time) / (tap.beat - previous.beat)
   })
   let interval = median(adjacentIntervals)
-  let intercept = median(taps.map((tap) => tap.time - interval * tap.beat))
 
   for (let iteration = 0; iteration < HUBER_ITERATIONS; iteration++) {
-    const residuals = taps.map(
-      (tap) => tap.time - (intercept + interval * tap.beat),
-    )
-    const residualCentre = median(residuals)
-    const scale = Math.max(
-      median(residuals.map((residual) => Math.abs(residual - residualCentre))) *
-        1.4826,
-      MIN_RESIDUAL_SCALE_MS,
-    )
+    const residuals = taps.map((tap) => tap.time - interval * tap.beat)
+    const centre = median(residuals)
+    const distances = residuals.map((residual) => Math.abs(residual - centre))
+    const scale = Math.max(median(distances) * 1.4826, MIN_RESIDUAL_SCALE_MS)
     const threshold = scale * 1.5
-    const weights = residuals.map((residual) => {
-      const distance = Math.abs(residual - residualCentre)
-
-      return distance <= threshold ? 1 : threshold / distance
-    })
-    const fit = fitLine(taps, weights)
-
-    interval = fit.interval
-    intercept = fit.intercept
+    const weights = distances.map((distance) =>
+      distance <= threshold ? 1 : threshold / distance,
+    )
+    const fit = fitInterval(taps, weights)
+    if (fit === interval) break
+    interval = fit
   }
 
   return interval
 }
 
-/**
- * Uses the full session by default, but identifies a genuine new tempo when
- * the recent robust estimate differs for several consecutive taps.
- */
-export function estimateSessionTempo(
-  taps: TempoTap[],
-  previousTempoChangeEvidence: number,
-): SessionTempoEstimate {
-  const beatInterval = estimateBeatInterval(taps)
+export class TempoMeter {
+  bpm = 0
+  savedBpm = 0
+  locked = false
+  tapCount = 0
 
-  if (taps.length < RECENT_TEMPO_TAPS + TEMPO_CHANGE_CONFIRMATIONS) {
-    return {
-      beatInterval,
-      discardTapCount: 0,
-      tempoChangeEvidence: 0,
+  private taps: TempoTap[] = []
+  private interval = 0
+  private changeEvidence = 0
+  private consecutiveSkips = 0
+
+  // Leave room for a missed beat, with a little extra for human timing.
+  get resetDelay() {
+    return this.interval
+      ? Math.min(2000, Math.max(1000, this.interval * 2.1))
+      : 2000
+  }
+
+  toggleLock() {
+    this.locked = !this.locked
+    // Once released, the result on screen can be locked without retapping.
+    if (!this.locked && !this.tapCount) this.savedBpm = this.bpm
+  }
+
+  pause() {
+    if (!this.locked) this.savedBpm = this.bpm
+    this.tapCount = 0
+    this.taps.length = 0
+    this.interval = 0
+    this.changeEvidence = 0
+    this.consecutiveSkips = 0
+  }
+
+  tap(time: number) {
+    const previous = this.taps.at(-1)
+    const gap = previous ? time - previous.time : 0
+
+    // A timer in a background tab may not have fired yet.
+    if (!previous || gap >= this.resetDelay) {
+      if (previous) this.pause()
+      this.taps.push({ beat: 0, time })
+      this.tapCount = 1
+      return true
     }
-  }
 
-  const recentTaps = taps.slice(-RECENT_TEMPO_TAPS)
-  const recentInterval = estimateBeatInterval(recentTaps)
-  const tempoDifference = Math.abs(recentInterval - beatInterval) / beatInterval
-  const tempoChangeEvidence =
-    tempoDifference >= TEMPO_CHANGE_THRESHOLD
-      ? previousTempoChangeEvidence + 1
-      : 0
-
-  if (tempoChangeEvidence < TEMPO_CHANGE_CONFIRMATIONS) {
-    return {
-      beatInterval,
-      discardTapCount: 0,
-      tempoChangeEvidence,
+    if (gap < Math.max(MIN_TAP_GAP_MS, this.interval * MIN_INTERVAL_RATIO)) {
+      return false
     }
+
+    const beats = this.interval
+      ? Math.max(1, Math.round(gap / this.interval))
+      : 1
+    this.taps.push({ beat: previous.beat + beats, time })
+    if (this.taps.length > MAX_TAPS) this.taps.shift()
+    this.tapCount++
+
+    // One missed beat is common. Repeated misses mean the player has
+    // settled into a slower pulse, so count those taps as consecutive.
+    this.consecutiveSkips = beats > 1 ? this.consecutiveSkips + 1 : 0
+    if (this.consecutiveSkips === TEMPO_CHANGE_CONFIRMATIONS) {
+      this.taps = this.taps.slice(-1 - this.consecutiveSkips)
+      this.taps.forEach((tap, index) => {
+        tap.beat = index
+      })
+      this.consecutiveSkips = 0
+    }
+
+    this.interval = this.tapCount === 2 ? gap : this.measureInterval()
+    this.bpm = 60000 / this.interval
+    return true
   }
 
-  return {
-    beatInterval: recentInterval,
-    discardTapCount: taps.length - RECENT_TEMPO_TAPS,
-    tempoChangeEvidence: 0,
+  private measureInterval() {
+    const interval = estimateBeatInterval(this.taps)
+    if (this.taps.length < RECENT_TEMPO_TAPS + TEMPO_CHANGE_CONFIRMATIONS) {
+      this.changeEvidence = 0
+      return interval
+    }
+
+    const recent = this.taps.slice(-RECENT_TEMPO_TAPS)
+    const recentInterval = estimateBeatInterval(recent)
+    const difference = Math.abs(recentInterval - interval) / interval
+    this.changeEvidence =
+      difference >= TEMPO_CHANGE_THRESHOLD ? this.changeEvidence + 1 : 0
+
+    if (this.changeEvidence < TEMPO_CHANGE_CONFIRMATIONS) return interval
+
+    this.taps = recent
+    this.changeEvidence = 0
+    return recentInterval
   }
-}
-
-/**
- * Returns zero for an implausibly early accidental tap, and accounts for a
- * single skipped beat without treating it as a slower tempo.
- */
-export function inferBeatIncrement(taps: TempoTap[], time: number) {
-  const previous = taps[taps.length - 1]
-  const interval = estimateBeatInterval(taps)
-
-  if (!previous || !interval) return 1
-
-  const intervalRatio = (time - previous.time) / interval
-
-  if (intervalRatio < MIN_INTERVAL_RATIO) return 0
-
-  return Math.max(1, Math.round(intervalRatio))
-}
-
-/**
- * Two beats of headroom allow one missed tap. Faster music reaches the one
- * second floor, while slow music retains enough time between ordinary taps.
- */
-export function getResetDelay(bpm: number) {
-  if (!bpm) return MAX_RESET_DELAY_MS
-
-  const beatInterval = 60000 / bpm
-
-  return Math.min(
-    MAX_RESET_DELAY_MS,
-    Math.max(MIN_RESET_DELAY_MS, beatInterval * RESET_BEAT_MULTIPLIER),
-  )
 }
